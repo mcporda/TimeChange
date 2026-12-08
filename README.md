@@ -1,4 +1,6 @@
-# TimeChange
+<p align="center"><img src="docs/icon.png" width="128" alt="TimeChange 图标"></p>
+
+<h1 align="center">TimeChange</h1>
 
 **macOS 菜单栏多时区时钟 —— 只改显示，不改系统时区和系统时间。**
 

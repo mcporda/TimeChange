@@ -125,16 +125,33 @@ enum Fmt {
     static func fmt(_ date: Date, _ tz: TimeZone, date showDate: Bool, weekday: Bool, seconds: Bool, h24: Bool) -> String {
         let loc = Locale.autoupdatingCurrent
         var parts: [String] = []
-        if showDate { parts.append(DateFormatter.dateFormat(fromTemplate: "MMMd", options: 0, locale: loc) ?? "M/d") }
-        if weekday { parts.append("EEE") }
-        var t = h24 ? "HH:mm" : "ah:mm"
-        if seconds { t += ":ss" }
-        parts.append(t)
-        let f = DateFormatter()
-        f.locale = loc
-        f.timeZone = tz
-        f.dateFormat = parts.joined(separator: " ")
-        return f.string(from: date)
+        // 日期、星期交给系统按当地语言排版
+        var dfmt: [String] = []
+        if showDate { dfmt.append(DateFormatter.dateFormat(fromTemplate: "MMMd", options: 0, locale: loc) ?? "M/d") }
+        if weekday { dfmt.append("EEE") }
+        if !dfmt.isEmpty {
+            let f = DateFormatter()
+            f.locale = loc
+            f.timeZone = tz
+            f.dateFormat = dfmt.joined(separator: " ")
+            parts.append(f.string(from: date))
+        }
+        parts.append(clock(date, tz, seconds: seconds, h24: h24))
+        return parts.joined(separator: " ")
+    }
+
+    /// 时间部分自己拼：系统设置里的「24 小时制」会强行覆盖 DateFormatter 的 12/24 小时格式，
+    /// 这里不经过它，保证 App 里的开关始终生效。
+    static func clock(_ date: Date, _ tz: TimeZone, seconds: Bool, h24: Bool) -> String {
+        let (h, m, sec) = hm(tz, date)
+        let tail = seconds ? String(format: ":%02d:%02d", m, sec) : String(format: ":%02d", m)
+        if h24 { return String(format: "%02d", h) + tail }
+        let h12 = h % 12 == 0 ? 12 : h % 12
+        let lang = Locale.autoupdatingCurrent.language.languageCode?.identifier ?? "en"
+        let cjk = ["zh", "ja", "ko"].contains(lang)
+        let am = cjk ? (lang == "zh" ? (h < 12 ? "上午" : "下午") : lang == "ja" ? (h < 12 ? "午前" : "午後") : (h < 12 ? "오전" : "오후"))
+                     : (h < 12 ? "AM" : "PM")
+        return cjk ? "\(am)\(h12)\(tail)" : "\(h12)\(tail) \(am)"
     }
 
     static func time(_ date: Date, _ tz: TimeZone, _ s: Settings, seconds: Bool = false) -> String {
@@ -561,6 +578,25 @@ if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLi
     snapshot(AnyView(ShowcaseHero(dark: true)), NSSize(width: 1400, height: 860), dir + "/showcase-hero.png", dark: true)
     snapshot(AnyView(ShowcaseHero(dark: false)), NSSize(width: 1400, height: 860), dir + "/showcase-hero-light.png", dark: false)
     snapshot(AnyView(ShowcaseTrio()), NSSize(width: 1400, height: 640), dir + "/showcase-trio.png", dark: true)
+    exit(0)
+}
+
+if let i = CommandLine.arguments.firstIndex(of: "--make-icon"), i + 1 < CommandLine.arguments.count {
+    _ = NSApplication.shared
+    let host = NSHostingView(rootView: AppIconView())
+    host.frame = NSRect(x: 0, y: 0, width: 1024, height: 1024)
+    let w = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+    w.isOpaque = false
+    w.backgroundColor = .clear
+    w.contentView = host
+    host.layoutSubtreeIfNeeded()
+    RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+    // 按 1024 像素输出（不受屏幕倍率影响）
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1024, pixelsHigh: 1024, bitsPerSample: 8, samplesPerPixel: 4,
+                               hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    rep.size = host.bounds.size
+    host.cacheDisplay(in: host.bounds, to: rep)
+    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[i + 1]))
     exit(0)
 }
 

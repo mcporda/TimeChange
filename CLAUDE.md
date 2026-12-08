@@ -5,7 +5,8 @@ macOS 菜单栏多时区时钟。代码在 `Sources/`：`main.swift`（数据、
 ## 构建
 - `./build.sh`：本机构建并安装到 `~/Applications/TimeChange.app`
 - `./release.sh <版本>`：通用二进制（arm64 + x86_64）+ DMG，输出 `build/TimeChange-<版本>.dmg`
-- `TimeChange --snapshot docs`：重新渲染 README 截图（panel / settings-*）；`docs/menubar.png` 是实拍，需截屏更新
+- `TimeChange --snapshot docs`：重新渲染 README 截图（showcase-* / panel / settings-*）；`docs/menubar.png` 是实拍，需截屏更新
+- `./make-icon.sh`：由 `AppIconView` 重新生成 `Resources/AppIcon.icns` 和 `docs/icon.png`
 
 ## 发布规则（重要）
 用户说「提交 / 发布 / 发新版本」时，不要只 commit，也不要把命令交给用户去跑——直接完成整个发布：

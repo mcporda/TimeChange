@@ -121,10 +121,11 @@ struct PanelView: View {
             let now = tl.date
             VStack(spacing: 0) {
                 HStack(spacing: 6) {
-                    QuickChip(icon: "日", label: "日期", on: $store.s.showDate)
-                    QuickChip(icon: "周", label: "星期", on: $store.s.showWeekday)
-                    QuickChip(icon: ":ss", label: "秒", on: $store.s.showSeconds)
-                    QuickChip(icon: "24", label: "24 小时", on: $store.s.use24h)
+                    QuickChip(icon: "calendar", label: "日期", on: $store.s.showDate)
+                    QuickChip(icon: "calendar.day.timeline.left", label: "星期", on: $store.s.showWeekday)
+                    QuickChip(icon: "stopwatch", label: "秒", on: $store.s.showSeconds)
+                    QuickChip(icon: store.s.use24h ? "24.circle" : "12.circle",
+                              label: store.s.use24h ? "24 小时" : "12 小时", on: $store.s.use24h, alwaysTinted: true)
                 }
                 .padding(.horizontal, 8).padding(.top, 2).padding(.bottom, 8)
 
@@ -158,20 +159,22 @@ struct PanelView: View {
 }
 
 struct QuickChip: View {
-    let icon: String
+    let icon: String          // SF Symbol 名称
     let label: String
     @Binding var on: Bool
+    var alwaysTinted = false  // 12/24 小时是二选一，两种状态都算「选中」
     @Environment(\.colorScheme) var scheme
     var body: some View {
         let pal = Pal(scheme)
         Button { on.toggle() } label: {
-            VStack(spacing: 1) {
-                Text(icon).font(.system(size: 12, weight: .semibold))
+            let lit = on || alwaysTinted
+            VStack(spacing: 2) {
+                Image(systemName: icon).font(.system(size: 13, weight: .medium)).frame(height: 15)
                 Text(label).font(.system(size: 9.5))
             }
-            .frame(maxWidth: .infinity).frame(height: 36)
-            .foregroundStyle(on ? UI.accent : Color.primary)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(on ? UI.accent.opacity(pal.dark ? 0.22 : 0.16) : pal.fill))
+            .frame(maxWidth: .infinity).frame(height: 38)
+            .foregroundStyle(lit ? UI.accent : Color.secondary)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(lit ? UI.accent.opacity(pal.dark ? 0.22 : 0.16) : pal.fill))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -922,5 +925,60 @@ struct ShowcaseTrio: View {
             }
         }
         .frame(width: 1400, height: 640)
+    }
+}
+
+// MARK: - App 图标（开发用：TimeChange --make-icon <输出.png>，再由 make-icon.sh 生成 .icns）
+
+struct AppIconView: View {
+    var body: some View {
+        let accent = Color(hex: "FF9500")
+        ZStack {
+            // macOS 图标网格：1024 画布里 824 的圆角方块
+            RoundedRectangle(cornerRadius: 185, style: .continuous)
+                .fill(LinearGradient(colors: [Color(red: 0.20, green: 0.17, blue: 0.15), Color(red: 0.07, green: 0.06, blue: 0.06)],
+                                     startPoint: .top, endPoint: .bottom))
+                .overlay(RoundedRectangle(cornerRadius: 185, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.10), lineWidth: 4))
+                .frame(width: 824, height: 824)
+                .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
+
+            // 主表盘：本机时间（白天）
+            IconDial(face: .white, hand: Color(red: 0.11, green: 0.11, blue: 0.12), tick: Color.black.opacity(0.25),
+                     accent: accent, hour: 10, minute: 10, size: 560)
+                .offset(x: -50, y: -40)
+
+            // 副表盘：另一个时区（夜晚）
+            IconDial(face: Color(red: 0.11, green: 0.11, blue: 0.12), hand: .white, tick: Color.white.opacity(0.3),
+                     accent: accent, hour: 7, minute: 0, size: 300)
+                .overlay(Circle().strokeBorder(Color(red: 0.13, green: 0.11, blue: 0.10), lineWidth: 18))
+                .offset(x: 190, y: 190)
+        }
+        .frame(width: 1024, height: 1024)
+    }
+}
+
+struct IconDial: View {
+    let face: Color, hand: Color, tick: Color, accent: Color
+    let hour: Double, minute: Double, size: CGFloat
+    var body: some View {
+        Canvas { ctx, sz in
+            let r = sz.width / 2
+            let c = CGPoint(x: r, y: r)
+            ctx.fill(Path(ellipseIn: CGRect(origin: .zero, size: sz)), with: .color(face))
+            func line(_ angle: Double, _ from: CGFloat, _ to: CGFloat, _ w: CGFloat, _ col: Color) {
+                let a = angle * .pi / 180
+                var p = Path()
+                p.move(to: CGPoint(x: c.x + sin(a) * from, y: c.y - cos(a) * from))
+                p.addLine(to: CGPoint(x: c.x + sin(a) * to, y: c.y - cos(a) * to))
+                ctx.stroke(p, with: .color(col), style: StrokeStyle(lineWidth: w, lineCap: .round))
+            }
+            for i in 0..<12 { line(Double(i) * 30, r * 0.78, r * 0.88, r * (i % 3 == 0 ? 0.05 : 0.03), tick) }
+            line((hour.truncatingRemainder(dividingBy: 12) + minute / 60) * 30, 0, r * 0.48, r * 0.09, hand)
+            line(minute * 6, 0, r * 0.7, r * 0.06, hand)
+            let d = r * 0.16
+            ctx.fill(Path(ellipseIn: CGRect(x: c.x - d / 2, y: c.y - d / 2, width: d, height: d)), with: .color(accent))
+        }
+        .frame(width: size, height: size)
     }
 }
