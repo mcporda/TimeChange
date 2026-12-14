@@ -101,8 +101,9 @@ struct Dial: View {
 func clockSub(_ c: ClockEntry, _ now: Date) -> String {
     if c.isLocal { return cityName(kLocal) }
     let city = cityName(c.tz)
-    let base = "\(Fmt.diff(c.timeZone, at: now)) · \(Fmt.dayWord(c.timeZone, now))"
-    return c.label == city ? base : "\(city) · \(base)"
+    let diff = Fmt.diff(c.timeZone, at: now)
+    // 改过名字的时钟要写出城市，位置不够就省掉「明天」（右侧已有日期）
+    return c.label == city ? "\(diff) · \(Fmt.dayWord(c.timeZone, now))" : "\(city) · \(diff)"
 }
 
 // MARK: - 下拉面板
@@ -199,7 +200,12 @@ struct ClockRow: View {
                     Text(clockSub(c, now)).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Text(Fmt.time(now, c.timeZone, Store.shared.s)).font(.system(size: 14, weight: .medium).monospacedDigit())
+                // 每个时区各自的日期，跨天时一眼能看出来（不受菜单栏「日期 / 星期」开关影响）
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(Fmt.time(now, c.timeZone, Store.shared.s)).font(.system(size: 14, weight: .medium).monospacedDigit())
+                    Text(Fmt.day(now, c.timeZone)).font(.system(size: 10.5).monospacedDigit()).foregroundStyle(.secondary)
+                }
+                .fixedSize()
                 Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(UI.accent).opacity(selected ? 1 : 0).frame(width: 14)
             }

@@ -154,6 +154,16 @@ enum Fmt {
         return cjk ? "\(am)\(h12)\(tail)" : "\(h12)\(tail) \(am)"
     }
 
+    /// 某个时区当天的日期和星期，例如「12月14日 周一」
+    static func day(_ date: Date, _ tz: TimeZone) -> String {
+        let loc = Locale.autoupdatingCurrent
+        let f = DateFormatter()
+        f.locale = loc
+        f.timeZone = tz
+        f.dateFormat = (DateFormatter.dateFormat(fromTemplate: "MMMd", options: 0, locale: loc) ?? "M/d") + " EEE"
+        return f.string(from: date)
+    }
+
     static func time(_ date: Date, _ tz: TimeZone, _ s: Settings, seconds: Bool = false) -> String {
         fmt(date, tz, date: false, weekday: false, seconds: seconds, h24: s.use24h)
     }
